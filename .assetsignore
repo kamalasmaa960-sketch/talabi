@@ -1,0 +1,7 @@
+worker.js
+schema.sql
+wrangler.toml
+README.txt
+.assetsignore
+node_modules/
+tests/
