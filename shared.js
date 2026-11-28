@@ -1,12 +1,23 @@
+/*shared.js
 /* Talabi shared: API client + DOM helpers */
 const API = {
   async call(method, path, body) {
-    const res = await fetch(path, {
-      method,
-      headers: { 'content-type': 'application/json', 'x-requested-with': 'fetch' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      credentials: 'same-origin',
-    });
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 20000);
+    let res;
+    try {
+      res = await fetch(path, {
+        method,
+        headers: { 'content-type': 'application/json', 'x-requested-with': 'fetch' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        credentials: 'same-origin',
+        signal: ctrl.signal,
+      });
+    } catch (e) {
+      clearTimeout(to);
+      throw new Error(e && e.name === 'AbortError' ? 'التحميل طوّل — الشبكة بطيئة، جربي تاني' : 'مفيش اتصال بالشبكة — تأكدي من النت وجربي تاني');
+    }
+    clearTimeout(to);
     let data = {};
     try { data = await res.json(); } catch (e) { /* empty */ }
     if (!res.ok) { const err = new Error(data.error || ('خطأ ' + res.status)); err.status = res.status; err.data = data; throw err; }
@@ -18,6 +29,22 @@ const API = {
   patch: (p, b) => API.call('PATCH', p, b ?? {}),
   del: (p) => API.call('DELETE', p),
 };
+
+/* أي تحميل يفشل أو يعلّق: بدل ما يسيب الصفحة على «بيحمّل…» للأبد،
+   بيعرض رسالة الخطأ ومعاها زر إعادة المحاولة. */
+window.addEventListener('unhandledrejection', (e) => {
+  const msg = (e.reason && e.reason.message) || 'حصل خطأ في التحميل';
+  document.querySelectorAll('p.muted').forEach((p) => {
+    if (p.textContent.trim() === 'بيحمّل…') {
+      const d = document.createElement('div');
+      d.className = 'card';
+      d.innerHTML = '<p class="msg err"></p><button class="btn small" type="button">حاول تاني</button>';
+      d.querySelector('.msg').textContent = msg;
+      d.querySelector('button').addEventListener('click', () => location.reload());
+      p.replaceWith(d);
+    }
+  });
+});
 
 const $ = (sel, root) => (root || document).querySelector(sel);
 const $$ = (sel, root) => [...(root || document).querySelectorAll(sel)];
