@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>التحقق من شهادة — طلابي</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="wrap fadein" style="max-width:480px;padding-top:60px">
+  <div class="card" style="text-align:center" id="box">
+    <h2>التحقق من شهادة</h2>
+    <div class="field"><input id="serial" dir="ltr" placeholder="TLB-XXXXXX-XXXXXX"></div>
+    <button class="btn" id="go" style="width:100%">تحقق</button>
+    <div id="out" class="mt"></div>
+    <p class="mt muted"><a href="/">الصفحة الرئيسية</a></p>
+  </div>
+</main>
+<script src="/shared.js"></script>
+<script>
+(async () => {
+  await loadPublicSettings();
+  const params = new URLSearchParams(location.search);
+  const input = document.getElementById('serial');
+  if (params.get('serial')) { input.value = params.get('serial'); check(); }
+  document.getElementById('go').addEventListener('click', check);
+  async function check() {
+    const out = document.getElementById('out');
+    out.innerHTML = '<p class="muted">بيدور…</p>';
+    try {
+      const r = await API.get('/api/verify/' + encodeURIComponent(input.value.trim()));
+      out.innerHTML = `<div class="msg ok" style="text-align:right">
+        <b style="color:var(--ok)">✓ شهادة صحيحة</b><br>
+        الطالب/ة: <b>${esc(r.student_name)}</b><br>
+        الاختبار: <b>${esc(r.exam_title)}</b><br>
+        النسبة: <b>${r.percent}%</b><br>
+        تاريخ الإصدار: ${fmtDate(r.issued_at)}<br>
+        المنصة: ${esc(r.site_name || 'طلابي')}</div>`;
+    } catch (e) {
+      out.innerHTML = '<div class="msg err">✗ الشهادة غير موجودة. اتأكد من الكود.</div>';
+    }
+  }
+})();
+</script>
+</body>
+</html>

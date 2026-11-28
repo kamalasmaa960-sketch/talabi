@@ -1,0 +1,20 @@
+name = "talabi"
+main = "worker.js"
+compatibility_date = "2026-11-28"
+
+[assets]
+directory = "./"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "talabi-db"
+database_id = "PUT-D1-DATABASE-ID-HERE"
+
+# Secrets to set in the Cloudflare dashboard (never in this file):
+#   SESSION_PEPPER   -> any long random text
+#   ADMIN_EMAIL      -> optional, first admin email
+#   ADMIN_PASSWORD   -> optional, first admin password (change it after first login)
+#   BREVO_API_KEY    -> optional, enables password-reset emails
+#   BREVO_SENDER     -> optional, the verified sender email for reset codes
