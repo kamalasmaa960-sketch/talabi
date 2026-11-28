@@ -1,3 +1,4 @@
+/*index.html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -19,15 +20,15 @@ __GSC_META__
 <header class="topbar">
   <a class="brand" href="/"><span class="dot">ط</span><span>__SITE_NAME__</span></a>
   <div class="spacer"></div>
-  <a class="btn ghost small" href="/app.html#/login">تسجيل الدخول</a>
-  <a class="btn small" href="/app.html#/signup">حساب جديد</a>
+  <a class="btn ghost small" href="/app#/login">تسجيل الدخول</a>
+  <a class="btn small" href="/app#/signup">حساب جديد</a>
 </header>
 
 <section class="hero">
   <h1 id="hero-title">ذاكر أذكى مع __SITE_NAME__</h1>
   <p id="hero-text">اختبر نفسك في كل درس، اعرف غلطك، وذاكر أذكى.</p>
   <div class="row" style="justify-content:center">
-    <a class="btn" href="/app.html#/signup">ابدأ دلوقتي</a>
+    <a class="btn" href="/app#/signup">ابدأ دلوقتي</a>
     <a class="btn ghost" href="#content">شوف المحتوى</a>
   </div>
 </section>
@@ -52,6 +53,7 @@ __GSC_META__
 <footer class="footer">
   <div id="support-line"></div>
   <p>__SITE_NAME__ — منصة اختبارات تعليمية. شهادات المنصة شهادات إتمام وإنجاز صادرة عنها، وليست شهادات رسمية من جهة تعليمية خارجية.</p>
+  __ADMIN_LINK__
 </footer>
 
 <script src="/shared.js"></script>
@@ -97,7 +99,7 @@ __GSC_META__
       grid.insertAdjacentHTML('beforeend', `<div class="card"><h3>${esc(p.name)}</h3>
         <p class="muted">${esc(p.description)}</p>
         <p style="font-size:24px;font-weight:800;color:var(--p)">${p.price_egp} جنيه <span class="muted" style="font-size:13px;font-weight:400">/ ${p.duration_days} يوم</span></p>
-        <a class="btn mt" href="/app.html#/plans">اشترك</a></div>`);
+        <a class="btn mt" href="/app#/plans">اشترك</a></div>`);
     }
     root.append(grid);
   } catch (e) { $('#plans').innerHTML = '<p class="muted">تعذر تحميل الباقات.</p>'; }
