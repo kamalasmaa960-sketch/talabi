@@ -1,3 +1,4 @@
+/*app.js
 /* Talabi student app — hash-router SPA (canonical API) */
 let S = { settings: null, me: null, tree: null, unread: 0 };
 const root = document.getElementById('root');
@@ -531,12 +532,22 @@ async function viewCerts() {
     card.innerHTML = `<div class="row between"><b style="display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><circle cx="12" cy="9" r="6"/><path d="M9 14l-2 7 5-3 5 3-2-7"/></svg> ${esc(ct.exam_title)}</b><span class="pill ok">${ct.percent}%</span></div>
       <p class="muted">كود الشهادة: <b dir="ltr">${esc(ct.serial)}</b> · ${fmtDate(ct.issued_at)}</p>
       <div class="row"><button class="btn small" data-dl>تحميل PDF</button>
-      <a class="btn ghost small" href="/verify.html?serial=${encodeURIComponent(ct.serial)}" target="_blank" rel="noopener">رابط التحقق</a></div>`;
+      <a class="btn ghost small" href="/verify?serial=${encodeURIComponent(ct.serial)}" target="_blank" rel="noopener">رابط التحقق</a></div>`;
     $('[data-dl]', card).addEventListener('click', () => downloadCert(ct));
     c.append(card);
   }
 }
+const libCache = {};
+function loadLib(src) {
+  if (!libCache[src]) libCache[src] = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = res; s.onerror = () => rej(new Error('تعذر تحميل ' + src));
+    document.head.append(s);
+  });
+  return libCache[src];
+}
 async function downloadCert(ct) {
+  await Promise.all([loadLib('/qrcode.min.js'), loadLib('/jspdf.umd.min.js')]);
   const cv = document.createElement('canvas');
   cv.width = 1123; cv.height = 794;
   const x = cv.getContext('2d');
@@ -559,7 +570,7 @@ async function downloadCert(ct) {
   x.font = '18px Cairo, sans-serif'; x.fillStyle = '#666';
   x.fillText('كود التحقق: ' + ct.serial, 561, 640);
   const qrBox = document.createElement('div');
-  new QRCode(qrBox, { text: location.origin + '/verify.html?serial=' + ct.serial, width: 110, height: 110 });
+  new QRCode(qrBox, { text: location.origin + '/verify?serial=' + ct.serial, width: 110, height: 110 });
   const qrImg = qrBox.querySelector('img') || qrBox.querySelector('canvas');
   const draw = () => {
     if (qrImg.tagName === 'IMG') x.drawImage(qrImg, 900, 590, 110, 110);
