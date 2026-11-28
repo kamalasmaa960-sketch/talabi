@@ -1,3 +1,4 @@
+/*admin.js
 /* Talabi admin panel — hash-router SPA (canonical API) */
 let A = { settings: null, me: null };
 const root = document.getElementById('root');
@@ -404,6 +405,8 @@ async function viewSettings() {
     ${F.map(([k, l]) => `<div class="field"><label>${l}</label>${k === 'payment_instructions' || k === 'seo_description' || k === 'hero_text'
       ? `<textarea data-k="${k}" rows="2">${esc(settings[k] || '')}</textarea>`
       : `<input data-k="${k}" value="${esc(settings[k] || '')}" ${['primary', 'accent', 'logo_url', 'support_whatsapp', 'support_phone'].includes(k) ? 'dir="ltr"' : ''}>`}</div>`).join('')}
+    <div class="field"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" data-k="show_admin_link" ${String(settings.show_admin_link) !== '0' ? 'checked' : ''} style="width:auto"> إظهار زر «دخول لوحة التحكم» أسفل الصفحة الرئيسية</label>
+    <p class="muted">شيلي العلامة لو عايزة تخفي الزر من الصفحة الرئيسية (لوحة التحكم هتفضل شغالة على رابطها /admin).</p></div>
     <h3 class="mt">وسائل الدفع</h3>
     <p class="muted mb">كل وسيلة: الاسم — الرقم/الحساب — اسم صاحب الحساب.</p>
     <div id="mth"></div>
@@ -435,7 +438,7 @@ async function viewSettings() {
   $('#certs', c).innerHTML += certificates.map(x => `<tr><td dir="ltr">${esc(x.serial)}</td><td>${esc(x.student_name)}</td><td>${esc(x.exam_title)}</td><td>${x.percent}%</td><td>${fmtDate(x.issued_at)}</td></tr>`).join('') || '<tr><td colspan=5 class="muted">مفيش</td></tr>';
   $('#save', c).addEventListener('click', async () => {
     const body = {};
-    $$('[data-k]', c).forEach(i => body[i.dataset.k] = i.value);
+    $$('[data-k]', c).forEach(i => body[i.dataset.k] = i.type === 'checkbox' ? (i.checked ? '1' : '0') : i.value);
     body.payment_methods = JSON.stringify(methods.filter(mm => mm.label && mm.number));
     try { await API.put('/api/admin/settings', body); showMsg(c, 'اتحفظت. لو غيرت اللون حدّث الصفحة.', 'ok'); }
     catch (e) { showMsg(c, e.message, 'err'); }
