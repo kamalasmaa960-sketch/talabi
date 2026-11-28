@@ -10,7 +10,7 @@ run_worker_first = true
 [[d1_databases]]
 binding = "DB"
 database_name = "talabi-db"
-database_id = "PUT-D1-DATABASE-ID-HERE"
+database_id = "2abebd0f-d105-409f-9730-d5359bad3dd3"
 
 # Secrets to set in the Cloudflare dashboard (never in this file):
 #   SESSION_PEPPER   -> any long random text
