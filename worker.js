@@ -96,11 +96,16 @@ const SETTINGS_DEFAULTS = {
   payment_methods: '[]',
   payment_instructions: '',
   hero_text: 'اختبر نفسك في كل درس، اعرف غلطك، وذاكر أذكى.',
+  show_admin_link: '1',
 };
+let settingsCache = { at: 0, data: null };
 async function getSettings(env) {
+  const now = Date.now();
+  if (settingsCache.data && now - settingsCache.at < 60000) return settingsCache.data;
   const rows = await env.DB.prepare('SELECT key, value FROM settings').all();
   const s = { ...SETTINGS_DEFAULTS };
   for (const r of rows.results || []) s[r.key] = r.value;
+  settingsCache = { at: now, data: s };
   return s;
 }
 
@@ -919,6 +924,7 @@ async function adminSettings(req, env, method, admin) {
     }
   }
   await audit(env, admin.email, 'settings_update', allowed.filter(k => b[k] !== undefined).join(','));
+  settingsCache = { at: 0, data: null };
   return json({ ok: true });
 }
 
@@ -977,18 +983,65 @@ async function serveHome(env, req) {
     .replace('__SEO_DESC__', String(s.seo_description).replace(/"/g, ''))
     .replace('__GSC_META__', s.gsc_meta ? String(s.gsc_meta) : '')
     .replaceAll('__PRIMARY__', String(s.primary || SETTINGS_DEFAULTS.primary).replace(/[^#0-9a-fA-F]/g, ''))
-    .replaceAll('__ACCENT__', String(s.accent || SETTINGS_DEFAULTS.accent).replace(/[^#0-9a-fA-F]/g, ''));
+    .replaceAll('__ACCENT__', String(s.accent || SETTINGS_DEFAULTS.accent).replace(/[^#0-9a-fA-F]/g, ''))
+    .replace('__ADMIN_LINK__', String(s.show_admin_link) === '0' ? '' :
+      '<p style="margin-top:10px"><a href="/admin" style="display:inline-block;padding:8px 22px;border-radius:999px;border:1px solid currentColor;opacity:.75;font-size:14px;text-decoration:none;color:inherit">دخول لوحة التحكم</a></p>');
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 
 function sitemapXml(env, req) {
   const base = new URL(req.url).origin;
-  const urls = ['/', '/app.html', '/verify.html'].map(p =>
+  const urls = ['/', '/app', '/verify'].map(p =>
     `  <url><loc>${base}${p}</loc></url>`).join('\n');
   return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`,
     { headers: { 'content-type': 'application/xml; charset=utf-8' } });
 }
 const ROBOTS = `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin.html\nDisallow: /exam\nSitemap: /sitemap.xml\n`;
+
+/* ---------------- setup diagnostics (friendly Arabic pages instead of bare errors) ---------------- */
+const HTMLH = { 'content-type': 'text/html; charset=utf-8' };
+function escHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function diagPage(title, lines, detail) {
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>طلابي — إعداد ناقص</title>
+<style>body{font-family:Tahoma,Arial,sans-serif;background:#f6f7fb;color:#1f2430;margin:0;display:flex;justify-content:center;padding:24px}.card{background:#fff;max-width:640px;width:100%;border-radius:16px;padding:28px;box-shadow:0 4px 24px rgba(0,0,0,.08)}h1{font-size:20px;margin:0 0 6px}.sub{color:#6b7280;font-size:14px;margin:0 0 18px;line-height:1.8}ol{margin:0;padding-inline-start:22px;line-height:2;font-size:15px}code{background:#eef1f6;border-radius:6px;padding:1px 6px;direction:ltr;display:inline-block}.tech{margin-top:20px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:10px;padding:10px 14px;font-size:12px;direction:ltr;text-align:left;word-break:break-all}.hint{margin-top:18px;font-size:13px;color:#6b7280;line-height:1.8}</style></head>
+<body><div class="card"><h1>🌸 طلابي — ${escHtml(title)}</h1><p class="sub">الموقع نفسه شغال، بس في خطوة إعداد لسه ناقصة. نفذي الخطوات دي وهيشتغل لوحده:</p><ol>${lines.map(l => `<li>${l}</li>`).join('')}</ol>${detail ? `<div class="tech">${escHtml(detail)}</div>` : ''}<p class="hint">بعد أي تعديل استني دقيقة وحدثي الصفحة. لو المشكلة فضلت موجودة، خدي سكرين شوت للصفحة دي كلها وابعتيهالنا.</p></div></body></html>`;
+}
+const DIAG_STEPS = {
+  binding: ['افتحي <code>dash.cloudflare.com</code> ← Workers &amp; Pages ← اختاري الـ Worker اللي اسمه <code>talabi</code>.',
+    'ادخلي على <b>Settings ← Bindings</b>.',
+    'لازم يكون فيه Binding نوعه <b>D1</b> واسم المتغير (Variable name) مكتوب بالظبط: <code>DB</code> بحروف كبيرة. لو مش موجود: اضغطي <b>Add ← D1 database</b> وسميه <code>DB</code> واختاري قاعدة <code>talabi-db</code>. لو موجود بأي اسم تاني، امسحيه واعمليه من جديد بالاسم DB.',
+    'وكمان افتحي ملف <code>wrangler.toml</code> على GitHub وتأكدي إن سطر <code>database_id</code> فيه الرقم الطويل الحقيقي بتاع القاعدة (مش <code>PUT-D1-DATABASE-ID-HERE</code>)، وبعد التعديل اضغطي Commit changes.'],
+  schema: ['افتحي <code>dash.cloudflare.com</code> ← Workers &amp; Pages ← <b>D1</b> ← اختاري قاعدة <code>talabi-db</code>.',
+    'ادخلي تبويب <b>Console</b>.',
+    'افتحي ملف <code>schema.sql</code> اللي وصلك في الإيميل، وانسخي <b>كل</b> اللي فيه.',
+    'الصقيه في الـ Console واضغطي <b>Execute</b> — ده بيعمل الجداول كلها مرة واحدة.',
+    'استني دقيقة وحدثي صفحة الموقع.'],
+  dbid: ['غالبًا سطر <code>database_id</code> في ملف <code>wrangler.toml</code> لسه فيه الكلام المؤقت أو رقم غلط.',
+    'افتحي <code>dash.cloudflare.com</code> ← D1 ← <code>talabi-db</code> وانسخي الـ <b>Database ID</b> (رقم طويل حروف وأرقام).',
+    'روحي GitHub ← مستودع talabi ← افتحي <code>wrangler.toml</code> ← اضغطي علامة القلم (Edit).',
+    'امسحي <code>PUT-D1-DATABASE-ID-HERE</code> وحطي مكانه الرقم اللي نسختيه ← <b>Commit changes</b>.',
+    'استني دقيقة وحدثي صفحة الموقع.'],
+  generic: ['حدثي الصفحة الأول — ممكن تكون لحظة تحديث مؤقتة.',
+    'لو الخطأ فضل موجود، خدي سكرين شوت للصفحة دي كلها وابعتيهالنا — الرسالة اللي في المربع تحت هتساعدنا نصلح المشكلة بسرعة.'],
+};
+async function diagnose(env) {
+  if (!env.DB) return diagPage('قاعدة البيانات مش متوصلة بالموقع', DIAG_STEPS.binding, 'env.DB is undefined — D1 binding missing or variable name is not DB');
+  try {
+    const row = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='settings'").first();
+    if (!row) return diagPage('الجداول لسه مش متعملة في قاعدة البيانات', DIAG_STEPS.schema, 'settings table not found — schema.sql was not executed in the D1 console yet');
+  } catch (e) {
+    return diagPage('قاعدة البيانات مش بترد', DIAG_STEPS.dbid, String((e && e.message) || e));
+  }
+  return null;
+}
+let diagCache = { at: 0, html: undefined };
+async function diagnoseCached(env) {
+  const now = Date.now();
+  if (diagCache.html !== undefined && now - diagCache.at < 60000) return diagCache.html;
+  const html = await diagnose(env);
+  diagCache = { at: now, html };
+  return html;
+}
 
 /* ---------------- router ---------------- */
 export default {
@@ -1000,6 +1053,17 @@ export default {
 
       if (p === '/sitemap.xml') return sitemapXml(env, request);
       if (p === '/robots.txt') return new Response(ROBOTS, { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+
+      const isPage = (m === 'GET' || m === 'HEAD') &&
+        (p === '/' || !p.slice(p.lastIndexOf('/') + 1).includes('.'));
+      if (!p.startsWith('/api/')) {
+        if (isPage) {
+          const d = await diagnoseCached(env);
+          if (d) return new Response(d, { status: 503, headers: HTMLH });
+        }
+      } else if (!env.DB) {
+        return json({ error: 'قاعدة البيانات مش متوصلة — راجعي إعدادات الـ Bindings' }, 503);
+      }
 
       if (p.startsWith('/api/')) {
         if (!['GET', 'HEAD'].includes(m) && request.headers.get('x-requested-with') !== 'fetch') {
@@ -1086,10 +1150,28 @@ export default {
       }
 
       if (p === '/' || p === '/index.html') return serveHome(env, request);
-      return env.ASSETS.fetch(request);
+      const assetRes = await env.ASSETS.fetch(request);
+      if (assetRes.status === 200) {
+        const ext = p.includes('.') ? p.slice(p.lastIndexOf('.') + 1).toLowerCase() : '';
+        if (['css', 'js', 'png', 'jpg', 'jpeg', 'webp', 'svg', 'woff2', 'gif', 'ico'].includes(ext)) {
+          const r = new Response(assetRes.body, assetRes);
+          r.headers.set('cache-control', 'public, max-age=3600, stale-while-revalidate=86400');
+          return r;
+        }
+        if (ext === 'html') {
+          const r = new Response(assetRes.body, assetRes);
+          r.headers.set('cache-control', 'no-cache');
+          return r;
+        }
+      }
+      return assetRes;
     } catch (e) {
       if (e instanceof Response) return e;
-      return json({ error: 'خطأ في الخادم' }, 500);
+      const msg = String((e && e.message) || e);
+      let isApi = false;
+      try { isApi = new URL(request.url).pathname.startsWith('/api/'); } catch (_) {}
+      if (isApi) return json({ error: 'خطأ في الخادم', detail: msg }, 500);
+      return new Response(diagPage('حصل خطأ غير متوقع', DIAG_STEPS.generic, msg), { status: 500, headers: HTMLH });
     }
   },
 };
